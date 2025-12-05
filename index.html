@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Day by Day Men's Wear — Billing</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="qr.css">
+
+  <!-- jsPDF for PDF download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="qr.js"></script>
+  <script src="popup.js"></script>
+  <script src="script.js"></script>
+
+ 
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER -->
+    <div class="header-row">
+      <div>
+        <div class="header-title">Day by Day Men's Wear — Billing</div>
+      </div>
+      <!--SUMMARY BOX-->
+      <div class="summary-box">
+        <div>Sales: ₹<span id="sumSales">0.00</span></div>
+        <div>Expenses: ₹<span id="sumExpenses">0.00</span></div>
+        <div>Purchase Cost: ₹<span id="sumPurchase">0.00</span></div>
+        <div><b>Profit: ₹<span id="sumProfit">0.00</span></b></div>
+      </div>
+    </div>
+
+    <!-- TOP ACTION BUTTONS -->
+    <div class="top-actions">
+      <button class="btn btn-primary" onclick="openPage('products')">Add Product</button>
+      <button class="btn btn-gold" onclick="openPage('reports')">Download Invoice (PDF)</button>
+<button class="btn btn-dark" onclick="openQR()">Set QR</button>
+      <button class="btn btn-danger" onclick="openPage('expense')">Add Expense</button>
+    </div>
+
+    <!-- QR POPUP OVERLAY -->
+<div id="qrPopup" class="qr-popup">
+  <div class="qr-content">
+    <h3>Your Payment QR</h3>
+
+    <img id="qrImageDisplay" class="qr-img" src="" alt="No QR uploaded">
+
+    <input type="file" accept="image/*" id="qrFileInput" onchange="uploadQR()" />
+
+    <button class="btn btn-primary" onclick="closeQR()">Close</button>
+  </div>
+</div>
+
+
+    <!-- NAV TABS -->
+    <div class="nav-tabs">
+      <button id="tabBilling"  class="tab-btn active" onclick="showPage('billing')">Billing</button>
+      <button id="tabProducts" class="tab-btn" onclick="showPage('products')">Products</button>
+      <button id="tabReports"  class="tab-btn" onclick="showPage('reports')">Sales Report</button>
+      <button id="tabExpense"  class="tab-btn" onclick="showPage('expense')">Expenses</button>
+    </div>
+
+    <!-- BILLING PAGE -->
+    <div id="page-billing" class="page show">
+      <div class="product-grid" id="billingProducts"></div>
+
+      <div class="bill-wrapper" id="billWrapper">
+        <div class="bill-header">Selected Products</div>
+        <div id="billEmptyText" style="font-size:13px;color:#777;margin-bottom:4px;">Tap any product card to add it to the bill.</div>
+        <div id="billRows"></div>
+        <div class="bill-footer" id="billTotalText">Bill Total: ₹0.00</div>
+        <div class="bill-save-row">
+          <button class="btn btn-primary" onclick="saveBill()">Save Bill</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRODUCTS PAGE (CRUD) -->
+    <div id="page-products" class="page">
+      <div class="bill-wrapper">
+        <div class="bill-header">Add / Edit Product</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Product Name</label>
+            <input id="prodName" placeholder="Eg. Track Pant" />
+          </div>
+          <div class="form-field">
+            <label>Purchase Price (Cost)</label>
+            <input id="prodPurchase" type="number" placeholder="Eg. 400" />
+          </div>
+          <div class="form-field">
+            <label>Sale Price</label>
+            <input id="prodSale" type="number" placeholder="Eg. 600" />
+          </div>
+          <div class="form-field">
+  <label>Select Image (Gallery)</label>
+  <input type="file" accept="image/*" id="prodImgFile" onchange="convertImageToBase64()" />
+</div>
+
+<!-- This hidden input stores Base64 after upload -->
+<input type="hidden" id="prodImg">
+
+        </div>
+        <button class="btn btn-primary" onclick="saveProduct()">Save Product</button>
+        <button class="btn btn-outline" onclick="resetProductForm()">Clear</button>
+      </div>
+
+      <div style="margin-top:14px;">
+        <div class="bill-header">All Products</div>
+        <div class="product-grid" id="productList"></div>
+      </div>
+    </div>
+
+    <!-- SALES REPORT PAGE -->
+    <div id="page-reports" class="page">
+      <div class="bill-wrapper">
+        <div class="bill-header">Sales History</div>
+        <button class="btn btn-gold" onclick="downloadSalesPDF()">Download Sales PDF</button>
+        <div id="salesHistory" style="margin-top:10px;"></div>
+      </div>
+
+      <button class="btn btn-danger" onclick="openResetConfirm()">Reset Today Sales</button>
+
+    </div>
+
+    <!-- RESET CONFIRM POPUP -->
+<div id="resetPopup" class="reset-popup">
+  <div class="reset-box">
+    <h3>Confirm Reset</h3>
+    <p>This will delete <b>today's sales and expenses</b> permanently.</p>
+    <p>Are you sure you want to continue?</p>
+
+    <div class="reset-btn-row">
+      <button class="btn btn-outline" onclick="closeResetConfirm()">Cancel</button>
+      <button class="btn btn-danger" onclick="resetToday()">Yes, Reset</button>
+    </div>
+  </div>
+</div>
+
+
+    <!-- EXPENSE PAGE -->
+    <div id="page-expense" class="page">
+      <div class="bill-wrapper">
+        <div class="bill-header">Add Expense</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Amount</label>
+            <input id="expAmount" type="number" />
+          </div>
+          <div class="form-field">
+            <label>Description</label>
+            <input id="expDesc" placeholder="Tea, EB Current, Rent ..." />
+          </div>
+        </div>
+        <button class="btn btn-danger" onclick="saveExpense()">Save Expense</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ----------------- Helpers -----------------
+    const $ = id => document.getElementById(id);
+    const todayStr = () => new Date().toISOString().slice(0,10);
+
+    function getLS(key){ return JSON.parse(localStorage.getItem(key) || "[]"); }
+    function setLS(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+    // ----------------- Navigation -----------------
+    function showPage(name){
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+      document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+      $('page-'+name).classList.add('show');
+      if(name === 'billing')  $('tabBilling').classList.add('active');
+      if(name === 'products') $('tabProducts').classList.add('active');
+      if(name === 'reports')  $('tabReports').classList.add('active');
+      if(name === 'expense')  $('tabExpense').classList.add('active');
+
+      if(name === 'billing')  loadBillingProducts();
+      if(name === 'products') loadProductList();
+      if(name === 'reports')  loadSalesHistory();
+    }
+
+    function openPage(name){ showPage(name); }
+
+    // ----------------- Dashboard summary -----------------
+    function loadSummary(){
+      const sales    = getLS('sales');
+      const expenses = getLS('expenses');
+      const t = todayStr();
+
+      let salesSum = 0;
+      let purchaseSum = 0;
+      let profitSum = 0;
+      sales.forEach(s => {
+        if(s.date === t){
+          salesSum    += s.total;
+          purchaseSum += s.purchaseTotal;
+          profitSum   += s.profit;
+        }
+      });
+
+      let expenseSum = 0;
+      expenses.forEach(e => {
+        if(e.date === t) expenseSum += e.amount;
+      });
+
+      $('sumSales').innerText    = salesSum.toFixed(2);
+      $('sumExpenses').innerText = expenseSum.toFixed(2);
+      $('sumPurchase').innerText = purchaseSum.toFixed(2);
+      $('sumProfit').innerText   = (profitSum - expenseSum).toFixed(2);
+    }
+
+    // ----------------- Product CRUD -----------------
+    let editingIndex = null; // null => new product
+
+    function defaultImage(){
+      return 'https://i.imgur.com/NxXQOeE.jpg'; // generic cloth
+    }
+
+    function loadBillingProducts(){
+      const products = getLS('clothProducts');
+      const box = $('billingProducts');
+      box.innerHTML = '';
+      products.forEach((p, idx) => {
+        box.innerHTML += `
+          <div class="prod-card" onclick="tapProduct(${idx})">
+            <div class="prod-img">
+              ${p.img ? `<img src="${p.img}" alt="img" />` : 'No image'}
+            </div>
+            <div class="prod-name">${p.name}</div>
+            <div class="prod-sale">Sale: ₹${p.sale.toFixed(2)}</div>
+            <div class="prod-cost">Cost: ₹${p.purchase.toFixed(2)}</div>
+          </div>
+        `;
+      });
+    }
+
+    function loadProductList(){
+      const products = getLS('clothProducts');
+      const box = $('productList');
+      box.innerHTML = '';
+      products.forEach((p, idx) => {
+        box.innerHTML += `
+          <div class="prod-card">
+            <div class="prod-img">
+              ${p.img ? `<img src="${p.img}" alt="img" />` : 'No image'}
+            </div>
+            <div class="prod-name">${p.name}</div>
+            <div class="prod-sale">Sale: ₹${p.sale.toFixed(2)}</div>
+            <div class="prod-cost">Cost: ₹${p.purchase.toFixed(2)}</div>
+            <div style="margin-top:6px;display:flex;gap:6px;">
+              <button class="btn btn-outline" style="font-size:11px;padding:4px 8px;"
+                      onclick="editProduct(${idx})">Edit</button>
+              <button class="btn btn-danger" style="font-size:11px;padding:4px 8px;"
+                      onclick="deleteProduct(${idx})">Delete</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function resetProductForm(){
+      editingIndex = null;
+      $('prodName').value = '';
+      $('prodPurchase').value = '';
+      $('prodSale').value = '';
+      $('prodImg').value = '';
+    }
+
+    function saveProduct(){
+      const name = $('prodName').value.trim();
+      const purchase = Number($('prodPurchase').value || '0');
+      const sale = Number($('prodSale').value || '0');
+      let img = $('prodImg').value.trim();
+
+      if(!name || !purchase || !sale){
+        alert('Enter product name, purchase price and sale price.');
+        return;
+      }
+      if(!img) img = defaultImage();
+
+      const list = getLS('clothProducts');
+
+      const product = { name, purchase, sale, img };
+      if(editingIndex === null){
+        list.push(product);
+      } else {
+        list[editingIndex] = product;
+      }
+      setLS('clothProducts', list);
+      resetProductForm();
+      loadProductList();
+      loadBillingProducts();
+      alert('Product saved.');
+    }
+
+    function editProduct(idx){
+      const p = getLS('clothProducts')[idx];
+      editingIndex = idx;
+      $('prodName').value = p.name;
+      $('prodPurchase').value = p.purchase;
+      $('prodSale').value = p.sale;
+      $('prodImg').value = p.img;
+      showPage('products');
+    }
+
+    function deleteProduct(idx){
+      const list = getLS('clothProducts');
+      if(!confirm('Delete product "'+list[idx].name+'"?')) return;
+      list.splice(idx,1);
+      setLS('clothProducts', list);
+      loadProductList();
+      loadBillingProducts();
+    }
+
+    // ----------------- Billing - touch based -----------------
+    let billItems = []; // {productIndex, name, sale, purchase, qty, discount}
+
+    function tapProduct(index){
+      const products = getLS('clothProducts');
+      const p = products[index];
+      // If already added, just increase qty
+      const existing = billItems.find(b => b.productIndex === index);
+      if(existing){
+        existing.qty += 1;
+      } else {
+        billItems.push({
+          productIndex: index,
+          name: p.name,
+          sale: p.sale,
+          purchase: p.purchase,
+          qty: 1,
+          discount: 0
+        });
+      }
+      renderBill();
+    }
+
+    function updateBillQty(idx, val){
+      billItems[idx].qty = Number(val) || 0;
+      renderBill();
+    }
+
+    function updateBillDisc(idx, val){
+      billItems[idx].discount = Number(val) || 0;
+      renderBill();
+    }
+
+    function removeBillItem(idx){
+      billItems.splice(idx,1);
+      renderBill();
+    }
+
+    function renderBill(){
+      const rowsBox = $('billRows');
+      rowsBox.innerHTML = '';
+
+      if(billItems.length === 0){
+        $('billEmptyText').style.display = 'block';
+      } else {
+        $('billEmptyText').style.display = 'none';
+        rowsBox.innerHTML += `
+          <div class="bill-row bill-row-header">
+            <div>Item</div>
+            <div>Qty</div>
+            <div>Discount (₹)</div>
+            <div>Line Total</div>
+            <div></div>
+          </div>
+        `;
+      }
+
+      let total = 0;
+      billItems.forEach((item, idx) => {
+        const lineTotal = item.sale * item.qty - item.discount;
+        total += lineTotal;
+        rowsBox.innerHTML += `
+          <div class="bill-row">
+            <div>${item.name}</div>
+            <div><input class="bill-input" type="number" min="0"
+                        value="${item.qty}"
+                        onchange="updateBillQty(${idx}, this.value)" /></div>
+            <div><input class="bill-input" type="number" min="0"
+                        value="${item.discount}"
+                        onchange="updateBillDisc(${idx}, this.value)" /></div>
+            <div>₹${lineTotal.toFixed(2)}</div>
+            <div><button class="bill-remove" onclick="removeBillItem(${idx})">&times;</button></div>
+          </div>
+        `;
+      });
+
+      $('billTotalText').innerText = 'Bill Total: ₹' + total.toFixed(2);
+    }
+
+    function saveBill(){
+      if(billItems.length === 0){
+        alert('No items in bill.');
+        return;
+      }
+      const date = todayStr();
+      let total = 0;
+      let purchaseTotal = 0;
+      let profit = 0;
+
+      billItems.forEach(item => {
+        const lineTotal = item.sale * item.qty - item.discount;
+        const purchaseCost = item.purchase * item.qty;
+        const lineProfit = lineTotal - purchaseCost;
+        total += lineTotal;
+        purchaseTotal += purchaseCost;
+        profit += lineProfit;
+      });
+
+      const sales = getLS('sales');
+      sales.push({
+        id: Date.now(),
+        date,
+        items: billItems,
+        total,
+        purchaseTotal,
+        profit
+      });
+      setLS('sales', sales);
+
+      billItems = [];
+      renderBill();
+      loadSummary();
+      alert('Bill saved and added to today\'s sales.');
+    }
+
+    // ----------------- Expenses -----------------
+    function saveExpense(){
+      const amt = Number($('expAmount').value || '0');
+      const desc = $('expDesc').value.trim();
+      if(amt <= 0){
+        alert('Enter a valid amount.');
+        return;
+      }
+      const expenses = getLS('expenses');
+      expenses.push({
+        id: Date.now(),
+        date: todayStr(),
+        amount: amt,
+        desc
+      });
+      setLS('expenses', expenses);
+      $('expAmount').value = '';
+      $('expDesc').value = '';
+      loadSummary();
+      alert('Expense saved.');
+    }
+
+    // ----------------- Sales Report & PDF -----------------
+    function loadSalesHistory(){
+      const sales = getLS('sales');
+      const box = $('salesHistory');
+      box.innerHTML = '';
+      if(sales.length === 0){
+        box.innerHTML = '<div class="report-item">No sales recorded yet.</div>';
+        return;
+      }
+      sales.slice().reverse().forEach(s => {
+        box.innerHTML += `
+          <div class="report-item">
+            <b>${s.date}</b> — Total: ₹${s.total.toFixed(2)} | Profit: ₹${s.profit.toFixed(2)}
+            <br><small>Items: ${
+              s.items.map(i => `${i.name}×${i.qty}`).join(', ')
+            }</small>
+          </div>
+        `;
+      });
+    }
+
+ function downloadSalesPDF() {
+    const sales = getLS('sales');
+    const expenses = getLS('expenses');
+    if (sales.length === 0 && expenses.length === 0) {
+        alert("No sales or expenses to export.");
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: "mm", format: "a4" });
+
+    let pageWidth = 210;
+    let margin = 12;
+    let y = margin;
+
+    const today = todayStr();
+
+    // ---------- TODAY TOTALS ----------
+    let todaySales = 0;
+    let todayProfit = 0;
+    let todayPurchase = 0;
+    let todayExpenses = 0;
+
+    sales.forEach(s => {
+        if (s.date === today) {
+            todaySales += s.total;
+            todayProfit += s.profit;
+            todayPurchase += s.purchaseTotal;
+        }
+    });
+
+    expenses.forEach(e => {
+        if (e.date === today) todayExpenses += e.amount;
+    });
+
+    const todayNetProfit = todayProfit - todayExpenses;
+
+    // ---------- HEADER ----------
+    pdf.setFont("Helvetica", "bold");
+    pdf.setFontSize(16);
+    pdf.text("Day by Day Men's Wear — Sales Report", margin, y);
+    y += 8;
+
+    pdf.setFont("Helvetica", "normal");
+    pdf.setFontSize(12);
+    pdf.text("Generated On: " + today, margin, y);
+    y += 10;
+
+    // ---------- SUMMARY ----------
+    pdf.setFont("Helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.text("Today's Summary", margin, y);
+    y += 7;
+
+    pdf.setFont("Helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.text("• Total Sales: " + todaySales.toFixed(2), margin, y); y += 5;
+    pdf.text("• Purchase Cost: " + todayPurchase.toFixed(2), margin, y); y += 5;
+    pdf.text("• Total Expenses: " + todayExpenses.toFixed(2), margin, y); y += 5;
+    pdf.text("• Net Profit: " + todayNetProfit.toFixed(2), margin, y);
+    y += 12;
+
+    // ---------- SALES SECTION ----------
+    pdf.setFont("Helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.text("Sales Transactions (Detailed)", margin, y);
+    y += 8;
+
+    sales.forEach((bill, billIndex) => {
+
+        if (y > 270) { pdf.addPage(); y = margin; }
+
+        // Bill header
+        pdf.setFont("Helvetica", "bold");
+        pdf.setFontSize(12);
+        pdf.text(`Bill #${billIndex + 1} | Date: ${bill.date}`, margin, y);
+        y += 6;
+
+        // Table headers
+        pdf.setFont("Helvetica", "bold");
+        pdf.setFontSize(11);
+        pdf.text("No", margin, y);
+        pdf.text("Product", margin + 10, y);
+        pdf.text("Qty", margin + 70, y);
+        pdf.text("Sale", margin + 90, y);
+        pdf.text("Profit", margin + 130, y);
+        y += 6;
+
+        pdf.setFont("Helvetica", "normal");
+
+        // Each item:
+        bill.items.forEach((item, itemIndex) => {
+            if (y > 270) { pdf.addPage(); y = margin; }
+
+            let itemTotal = (item.sale * item.qty) - item.discount;
+            let itemProfit = (item.sale - item.purchase) * item.qty - item.discount;
+
+            pdf.text(String(itemIndex + 1), margin, y);
+            pdf.text(item.name, margin + 10, y);
+            pdf.text(String(item.qty), margin + 70, y);
+            pdf.text("₹" + itemTotal.toFixed(2), margin + 90, y);
+            pdf.text("₹" + itemProfit.toFixed(2), margin + 130, y);
+
+            y += 6;
+        });
+
+        y += 4; // space between bills
+    });
+
+    // ---------- EXPENSE SECTION ----------
+    if (y > 250) { pdf.addPage(); y = margin; }
+
+    pdf.setFont("Helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.text("Expenses", margin, y);
+    y += 8;
+
+    pdf.setFont("Helvetica", "bold");
+    pdf.setFontSize(11);
+    pdf.text("No", margin, y);
+    pdf.text("Description", margin + 15, y);
+    pdf.text("Amount", margin + 110, y);
+    pdf.text("Date", margin + 150, y);
+    y += 6;
+
+    pdf.setFont("Helvetica", "normal");
+
+    expenses.forEach((exp, expIndex) => {
+        if (y > 270) { pdf.addPage(); y = margin; }
+        
+        pdf.text(String(expIndex + 1), margin, y);
+        pdf.text(exp.desc || "-", margin + 15, y);
+        pdf.text("₹" + exp.amount.toFixed(2), margin + 110, y);
+        pdf.text(exp.date, margin + 150, y);
+        y += 6;
+    });
+
+    pdf.save(`Sales_Report_${today}.pdf`);
+}
+
+
+    // ----------------- Seed demo data on first run -----------------
+    if(getLS('clothProducts').length === 0){
+      setLS('clothProducts', [
+        { name:'Track Pant', purchase:400, sale:600, img:'' },
+        { name:'Shorts',     purchase:150, sale:280, img:'' },
+        { name:'Shirt',      purchase:250, sale:420, img:'' },
+        { name:'T-Shirt',    purchase:120, sale:220, img:'' }
+      ]);
+    }
+
+    // Initial load
+    loadSummary();
+    loadBillingProducts();
+    loadProductList();
+    renderBill();
+  </script>
+</body>
+</html>
